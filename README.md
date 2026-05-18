@@ -15,6 +15,27 @@ An MCP server that hosts isolated Strands AI agents in Docker containers. Each a
 - **Idle Timeout**: Containers automatically stop after configurable inactivity period
 - **Web UI**: Browser-based interface for managing agents and chatting
 
+
+## Local Review Workflow (NEW)
+
+Run review, adversarial-test, and other quality skills **locally** — exposed via
+MCP so any MCP-aware editor (Kiro, Claude Code, Continue, …) can drive them. No
+GitHub Actions round trip when you just want to review-and-fix locally.
+
+```bash
+# One-shot CLI review:
+containerized-strands-agents review \
+  https://github.com/strands-agents/sdk-python/pull/2042
+
+# Or via MCP from your editor — see docs/LOCAL_REVIEW.md
+```
+
+The container ships with the same skills used by the autonomous `strands-coder`
+agent (`task-code-quality`, `task-implementer`, `task-research`, …) loaded via
+the Strands `AgentSkills` plugin.
+
+📖 **Full guide:** [docs/LOCAL_REVIEW.md](docs/LOCAL_REVIEW.md)
+
 ## Prerequisites
 
 - Python 3.11+
@@ -97,6 +118,11 @@ The `CONTAINERIZED_AGENTS_MCP_CONFIG` env var sets a default mcp.json for all ag
 | `get_messages` | Get conversation history (use on-demand, not for polling) |
 | `list_agents` | List all agents and their status |
 | `stop_agent` | Stop an agent's container |
+
+**Skills:** The container auto-loads skills from `skills/` (or
+`CONTAINERIZED_AGENTS_SKILLS=/path/to/skills`). Tell the agent to activate one
+with `skills(skill_name="task-code-quality")` for review/adversarial-test
+workflows. See [docs/LOCAL_REVIEW.md](docs/LOCAL_REVIEW.md).
 
 #### send_message Parameters
 

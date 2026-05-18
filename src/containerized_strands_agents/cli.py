@@ -2,6 +2,7 @@
 """CLI commands for containerized-strands-agents snapshot management."""
 
 import argparse
+import re
 import logging
 import os
 import shutil
@@ -193,6 +194,59 @@ def run_command(data_dir: str, message: str, system_prompt: str = None) -> None:
         print(f"Error running agent: {e}", file=sys.stderr)
         sys.exit(1)
 
+
+
+
+def review_command(
+    pr_url: str,
+    data_dir: str = None,
+    skill: str = "task-code-quality",
+    extra: str = "",
+) -> None:
+    """Review a pull request locally using the task-code-quality skill.
+
+    Convenience wrapper around `run` that builds a review prompt for the agent
+    and activates the appropriate skill. The agent runs locally (CLI, no Docker)
+    so all working files (cloned repo, notes, etc.) stay on your machine and
+    can be inspected/edited before pushing.
+
+    Args:
+        pr_url: Full URL of the PR to review (e.g., https://github.com/owner/repo/pull/123).
+        data_dir: Optional path to the agent data directory. Defaults to
+                  ./review-data/<owner>-<repo>-<num> derived from the PR URL.
+        skill: Skill to activate (default: task-code-quality).
+        extra: Optional extra instructions to append to the prompt.
+    """
+    # Parse PR URL → owner/repo/number
+    m = re.match(r"https?://github\.com/([^/]+)/([^/]+)/pull/(\d+)", pr_url.strip())
+    if not m:
+        print(
+            "Error: pr_url must look like "
+            "https://github.com/<owner>/<repo>/pull/<number>",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    owner, repo, number = m.group(1), m.group(2), m.group(3)
+
+    if not data_dir:
+        data_dir = f"./review-data/{owner}-{repo}-{number}"
+
+    message = (
+        f"Review pull request {pr_url} using the `{skill}` skill.\n\n"
+        f"Steps:\n"
+        f"1. Activate the skill: skills(skill_name=\"{skill}\")\n"
+        f"2. Follow the skill SOP end-to-end against this PR.\n"
+        f"3. DO NOT post review comments to GitHub. Instead, write the full "
+        f"review (findings, suggestions, adversarial-test results) to "
+        f"`./REVIEW.md` in the workspace.\n"
+        f"4. Print a one-paragraph summary at the end so the user can decide "
+        f"whether to apply, fix, or discard.\n"
+    )
+    if extra:
+        message += f"\nAdditional instructions from the user:\n{extra}\n"
+
+    print(f"Reviewing {pr_url} → workspace: {data_dir}", file=sys.stderr)
+    run_command(data_dir=data_dir, message=message, system_prompt=None)
 
 def pull_command(
     repo: str,
@@ -453,6 +507,30 @@ def main() -> NoReturn:
         help='GitHub token (uses GITHUB_TOKEN env var if not provided)'
     )
     
+    # Review command
+    review_parser = subparsers.add_parser(
+        'review',
+        help='Review a PR locally using the task-code-quality skill (no Docker)'
+    )
+    review_parser.add_argument(
+        'pr_url',
+        help='PR URL, e.g., https://github.com/owner/repo/pull/123'
+    )
+    review_parser.add_argument(
+        '--data-dir',
+        help='Workspace directory (default: ./review-data/<owner>-<repo>-<num>)'
+    )
+    review_parser.add_argument(
+        '--skill',
+        default='task-code-quality',
+        help='Skill to activate (default: task-code-quality)'
+    )
+    review_parser.add_argument(
+        '--extra',
+        default='',
+        help='Extra instructions to append to the agent prompt'
+    )
+    
     # Parse arguments
     args = parser.parse_args()
     
@@ -463,6 +541,13 @@ def main() -> NoReturn:
         restore_command(args.snapshot, args.data_dir)
     elif args.command == 'run':
         run_command(args.data_dir, args.message, args.system_prompt)
+    elif args.command == 'review':
+        review_command(
+            pr_url=args.pr_url,
+            data_dir=args.data_dir,
+            skill=args.skill,
+            extra=args.extra,
+        )
     elif args.command == 'pull':
         pull_command(
             repo=args.repo,

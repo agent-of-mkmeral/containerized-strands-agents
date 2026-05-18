@@ -45,6 +45,11 @@ Skills provide detailed SOPs for specific task types. Available skills are autom
 - `load_tool` — Dynamically load additional tools
 - `skills` — Load task-specific instructions
 
+### GitHub
+- `use_github` — Universal GitHub GraphQL API access (queries + mutations).
+  Auth via `CONTAINERIZED_AGENTS_GITHUB_TOKEN` (or `GITHUB_TOKEN` / `PAT_TOKEN`).
+  Use this for reading PRs, posting comments, creating issues, fetching reviews.
+
 ### Search (if available)
 - `perplexity_search` — Search the web for current information
 
